@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>С.С.С.А.: 00:00 — Retro 3D</title>
+  <style>
+    :root {
+      --purple: #b84dff;
+      --purple-dim: #4c1d73;
+      --crt-green: #7cff9b;
+      --danger: #ff2a5f;
+      --panel: rgba(12, 10, 18, 0.88);
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #060509; color: #efe5ff;
+      font-family: "Courier New", Courier, monospace;
+    }
+    canvas#gl {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      image-rendering: pixelated; image-rendering: crisp-edges;
+    }
+    /* CRT сканлайны + виньетка */
+    .crt-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 4px),
+        radial-gradient(circle at center, transparent 58%, rgba(0,0,0,0.78) 100%);
+    }
+    .purple-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12;
+      background: rgba(168, 55, 255, 0); transition: background 0.08s;
+    }
+    .purple-flash.active { background: rgba(168, 55, 255, 0.34); }
+
+    /* Верхняя строка: часы, день, статус комнаты */
+    .hud-top {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between;
+      pointer-events: none;
+    }
+    .chip {
+      background: var(--panel); border: 1px solid #59337d;
+      padding: 5px 9px; font-size: 12px; letter-spacing: 0.5px;
+      box-shadow: 0 0 12px rgba(130, 40, 220, 0.25);
+    }
+    .chip b { color: var(--purple); }
+    .chip.warn b { color: var(--danger); }
+
+    /* Переключатели камеры / позы */
+    .cam-bar {
+      position: fixed; top: 46px; left: 8px; z-index: 20;
+      display: flex; gap: 6px;
+    }
+    .cam-btn {
+      background: var(--panel); color: #e9d5ff;
+      border: 1px solid #6b3fa0; padding: 6px 9px;
+      font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+    .cam-btn.active {
+      background: #3b165e; border-color: var(--purple);
+      box-shadow: 0 0 10px rgba(184, 77, 255, 0.5);
+    }
+
+    /* Компактная карта-оверлей для быстрого выбора комнат */
+    .rooms-hud {
+      position: fixed; top: 82px; left: 8px; right: 8px; z-index: 18;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      max-width: 540px; pointer-events: auto;
+    }
+    .room-tile {
+      background: rgba(10, 9, 16, 0.84); border: 1px solid #3a294d;
+      padding: 4px 5px; font-size: 10px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .room-tile.selected { border-color: #fff; background: #261638; }
+    .room-tile.shielded { border-color: #38bdf8; color: #bae6fd; }
+    .room-tile.glitch { border-color: var(--purple); animation: blink 0.22s infinite alternate; }
+    .room-tile.danger { border-color: var(--danger); background: rgba(90, 10, 30, 0.75); }
+    @keyframes blink { from { opacity: 0.55; } to { opacity: 1; } }
+
+    /* Планшет внизу (3 кнопки + прогресс 3-5 сек) */
+    .tablet-dock {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      width: min(96vw, 520px); z-index: 22;
+      background: rgba(11, 10, 17, 0.94);
+      border: 2px solid #6d3cb5; border-radius: 8px;
+      padding: 8px; box-shadow: 0 0 24px rgba(138, 43, 226, 0.35);
+    }
+    .tablet-head {
+      display: flex; justify-content: space-between; font-size: 11px;
+      color: #d8b4fe; margin-bottom: 6px;
+    }
+    .progress-wrap {
+      width: 100%; height: 10px; background: #191424;
+      border: 1px solid #4c2d73; margin-bottom: 7px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #7e22ce, #e879f9);
+      transition: width 0.08s linear;
+    }
+    .action-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .act-btn {
+      padding: 9px 6px; font-family: inherit; font-size: 11px; font-weight: bold;
+      background: #1a1226; color: #f5eaff; border: 1px solid #8b5cf6; cursor: pointer;
+    }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .act-btn.refresh { border-color: #c084fc; }
+    .act-btn.protect { border-color: #38bdf8; color: #cffafe; }
+    .act-btn.check { border-color: var(--crt-green); color: #dcfce7; }
+
+    /* Джойстик для ходьбы к панели управления */
+    .joy-wrap {
+      position: fixed; bottom: 128px; left: 14px; z-index: 23;
+      width: 92px; height: 92px; border-radius: 50%;
+      background: rgba(18, 14, 28, 0.78); border: 2px solid #7e22ce;
+      touch-action: none; display: none;
+    }
+    .joy-wrap.show { display: block; }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 38px; height: 38px;
+      margin: -19px 0 0 -19px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #e9d5ff, #7e22ce);
+      border: 1px solid #fff;
+    }
+    .panel-interact {
+      position: fixed; bottom: 146px; right: 14px; z-index: 23;
+      display: none; padding: 12px 14px; font-family: inherit; font-size: 12px;
+      background: #2e104d; color: #fff; border: 2px solid var(--purple);
+      box-shadow: 0 0 16px rgba(184, 77, 255, 0.65); cursor: pointer;
+    }
+    .panel-interact.show { display: block; }
+
+    /* Редкие чёрные окна Перпла с крестиком */
+    .purple-win {
+      position: fixed; z-index: 35; width: min(82vw, 290px);
+      background: #040307; border: 2px solid var(--purple);
+      box-shadow: 0 0 22px rgba(184, 77, 255, 0.65);
+    }
+    .purple-win-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #2b0d47; padding: 4px 8px; font-size: 11px; color: #f3e8ff;
+    }
+    .purple-win-x {
+      background: #09060d; color: #fff; border: 1px solid var(--purple);
+      font-family: inherit; font-size: 11px; padding: 1px 6px; cursor: pointer;
+    }
+    .purple-win-body { padding: 10px; font-size: 12px; color: #e9d5ff; }
+
+    /* Скример взрыва корпуса */
+    .screamer {
+      position: fixed; inset: 0; z-index: 100; display: none;
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; background: #3b0066;
+    }
+    .screamer.show { display: flex; animation: idiotFlash 0.1s infinite alternate; }
+    .screamer.blackout { animation: none; background: #000; }
+    @keyframes idiotFlash { from { background: #2b0052; } to { background: #701a9e; } }
+    .screamer h1 {
+      margin: 0 0 10px; font-size: clamp(28px, 8vw, 56px); color: #fff;
+      text-shadow: 3px 0 #ff2a5f, -3px 0 #38bdf8;
+    }
+    .screamer button {
+      margin-top: 16px; padding: 10px 18px; font-family: inherit;
+      background: #140b1f; color: #fff; border: 2px solid var(--purple); cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div class="crt-overlay"></div>
+  <div class="purple-flash" id="purpleFlash"></div>
+
+  <div class="hud-top">
+    <div class="chip">ДЕНЬ <b id="hudDay">1</b>/10</div>
+    <div class="chip">ЧАСЫ <b id="hudClock">20:00</b></div>
+    <div class="chip">ЩИТЫ <b id="hudShields">3</b></div>
+    <div class="chip warn" id="roomSafetyChip">КОМНАТА: <b id="hudSafety">100%</b></div>
+  </div>
+
+  <div class="cam-bar">
+    <button class="cam-btn active" id="btnViewDesk">ПРЯМО (2 МОНИТОРА)</button>
+    <button class="cam-btn" id="btnViewTablet">ВНИЗ (ПЛАНШЕТ)</button>
+    <button class="cam-btn" id="btnViewWalk">ВСТАТЬ / ПАНЕЛЬ</button>
+  </div>
+
+  <div class="rooms-hud" id="roomsHud"></div>
+
+  <!-- Джойстик для подхода к панели управления -->
+  <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
+  <button class="panel-interact" id="panelInteractBtn">ПАНЕЛЬ: СТАБИЛИЗИРОВАТЬ (+28%)</button>
+
+  <!-- Планшет -->
+  <div class="tablet-dock">
+    <div class="tablet-head">
+      <span id="tabletTarget">ЦЕЛЬ: R-01 (100%)</span>
+      <span id="tabletStatus">ОЖИДАНИЕ</span>
+    </div>
+    <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="action-row">
+      <button class="act-btn refresh" data-act="refresh">ОБНОВИТЬ</button>
+      <button class="act-btn protect" data-act="protect">ЗАЩИТИТЬ</button>
+      <button class="act-btn check" data-act="check">ПРОВЕРИТЬ</button>
+    </div>
+  </div>
+
+  <!-- Скример -->
+  <div class="screamer" id="screamer">
+    <h1 id="screamerTitle">YOU ARE A IDIOT!</h1>
+    <p id="screamerSub">КОРПУС ПК ВЗОРВАЛСЯ.</p>
+    <button id="restartBtn">ПЕРЕЗАПУСТИТЬ СМЕНУ</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js";
+
+    // --- ЗВУКИ (Web Audio API: реле, щелчки, глитч, взрыв) ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function playClick(freq = 520, dur = 0.05, type = "square") {
+      try {
+        ensureAudio();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+    function playGlitchBurst() {
+      try {
+        ensureAudio();
+        const len = audioCtx.sampleRate * 0.25;
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+        const src = audioCtx.createBufferSource();
+        const flt = audioCtx.createBiquadFilter();
+        flt.type = "bandpass"; flt.frequency.value = 1350;
+        const g = audioCtx.createGain(); g.gain.value = 0.16;
+        src.buffer = buf; src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+        src.start();
+      } catch {}
+    }
+    function playExplosion() {
+      try {
+        ensureAudio();
+        const len = audioCtx.sampleRate * 0.9;
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const src = audioCtx.createBufferSource();
+        const g = audioCtx.createGain(); g.gain.value = 0.35;
+        src.buffer = buf; src.connect(g); g.connect(audioCtx.destination);
+        src.start();
+      } catch {}
+    }
+
+    // --- СОСТОЯНИЕ ИГРЫ ---
+    const ROOM_NAMES = ["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08"];
+    const state = {
+      day: 1,
+      shields: 3,
+      selected: 0,
+      roomSafety: 100, // безопасность своей комнаты (Эдди)
+      shiftSeconds: 0, // 0..240 => 20:00..00:00 (1 сек = 1 мин игрового времени)
+      rooms: ROOM_NAMES.map((name) => ({
+        name,
+        safety: 100,
+        shielded: false,
+        attack: null, // null | "fake" | "real"
+        tempTimer: 0,
+      })),
+      busy: false,
+      mode: "desk", // desk | tablet | walk
+      gameOver: false,
+      lastFakeIdx: -1,
+      purpleLightTimer: 0,
+      popupCount: 0,
+    };
+
+    // --- 3D СЦЕНА (Three.js с ретро-пиксельным разрешением) ---
+    const canvas = document.getElementById("gl");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(0.38); // пиксель 3D как в Buckshot Roulette
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07060c);
+    scene.fog = new THREE.FogExp2(0x07060c, 0.085);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 40);
+    camera.position.set(0, 1.45, 2.35);
+
+    scene.add(new THREE.AmbientLight(0x4c3b63, 1.4));
+    const purplePoint = new THREE.PointLight(0xb84dff, 2.8, 9);
+    purplePoint.position.set(0, 1.6, 0.2);
+    scene.add(purplePoint);
+    const deskLamp = new THREE.PointLight(0x93c5fd, 1.1, 7);
+    deskLamp.position.set(0, 2.2, 0.8);
+    scene.add(deskLamp);
+
+    // Пол и стены
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 0.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0x181520, roughness: 0.9 })
+    );
+    floor.position.y = -0.1;
+    scene.add(floor);
+
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 3.6, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x120f1a, roughness: 1 })
+    );
+    backWall.position.set(0, 1.7, -1.5);
+    scene.add(backWall);
+
+    // Стол и корпус ПК
+    const desk = new THREE.Mesh(
+      new THREE.BoxGeometry(3.4, 0.14, 1.25),
+      new THREE.MeshStandardMaterial({ color: 0x261d29, roughness: 0.8 })
+    );
+    desk.position.set(0, 0.85, 0.35);
+    scene.add(desk);
+
+    const pcCase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.62, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x2c2933, roughness: 0.6 })
+    );
+    pcCase.position.set(1.25, 1.22, 0.35);
+    scene.add(pcCase);
+
+    // Два монитора (по 4 квадрата на каждом через CanvasTexture)
+    function makeMonitor(x, rotY) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 160;
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.88, 0.1),
+        [
+          new THREE.MeshStandardMaterial({ color: 0x1d1a24 }),
+          new THREE.MeshStandardMaterial({ color: 0x1d1a24 }),
+          new THREE.MeshStandardMaterial({ color: 0x1d1a24 }),
+          new THREE.MeshStandardMaterial({ color: 0x1d1a24 }),
+          new THREE.MeshBasicMaterial({ map: tex }),
+          new THREE.MeshStandardMaterial({ color: 0x1d1a24 }),
+        ]
+      );
+      mesh.position.set(x, 1.44, -0.15);
+      mesh.rotation.y = rotY;
+      scene.add(mesh);
+      return { c, tex, mesh };
+    }
+    const monLeft = makeMonitor(-0.78, 0.16);
+    const monRight = makeMonitor(0.78, -0.16);
+
+    // Настенные часы 20:00 -> 00:00
+    const clockCanvas = document.createElement("canvas");
+    clockCanvas.width = 192; clockCanvas.height = 64;
+    const clockTex = new THREE.CanvasTexture(clockCanvas);
+    clockTex.magFilter = THREE.NearestFilter;
+    const clockMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.32),
+      new THREE.MeshBasicMaterial({ map: clockTex })
+    );
+    clockMesh.position.set(0, 2.22, -1.36);
+    scene.add(clockMesh);
+
+    // Панель управления комнаты (куда идём джойстиком)
+    const controlPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 1.05, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x291a3d, emissive: 0x2b0a4d })
+    );
+    controlPanel.position.set(-2.3, 1.15, -0.75);
+    controlPanel.rotation.y = 0.65;
+    scene.add(controlPanel);
+
+    function drawMonitors() {
+      [monLeft, monRight].forEach((mon, mIdx) => {
+        const ctx = mon.c.getContext("2d");
+        ctx.fillStyle = state.purpleLightTimer > 0 ? "#2f094d" : "#0b0912";
+        ctx.fillRect(0, 0, mon.c.width, mon.c.height);
+        for (let i = 0; i < 4; i++) {
+          const r = state.rooms[mIdx * 4 + i];
+          const gx = 10 + (i % 2) * 122;
+          const gy = 10 + Math.floor(i / 2) * 74;
+          ctx.fillStyle = r.attack === "real" ? "#5c0d24" : r.attack === "fake" ? "#4c1d73" : r.shielded ? "#0c3547" : "#151221";
+          ctx.fillRect(gx, gy, 114, 66);
+          ctx.strokeStyle = r.attack === "real" ? "#ff2a5f" : r.attack === "fake" ? "#d8b4fe" : r.shielded ? "#38bdf8" : "#4b3863";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(gx, gy, 114, 66);
+          ctx.fillStyle = "#f3e8ff";
+          ctx.font = "bold 16px monospace";
+          ctx.fillText(`${r.name} ${Math.round(r.safety)}%`, gx + 8, gy + 26);
+          ctx.font = "12px monospace";
+          ctx.fillStyle = r.attack === "real" ? "#ff7597" : r.attack === "fake" ? "#e879f9" : "#7cff9b";
+          ctx.fillText(r.attack === "real" ? "АТАКА" : r.attack === "fake" ? "0101?" : r.shielded ? "ЩИТ" : "ОК", gx + 8, gy + 50);
+        }
+        mon.tex.needsUpdate = true;
+      });
+
+      const mins = Math.min(240, Math.floor(state.shiftSeconds));
+      const hh = 20 + Math.floor(mins / 60);
+      const mm = mins % 60;
+      const clockStr = hh >= 24 ? "00:00" : `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      document.getElementById("hudClock").textContent = clockStr;
+
+      const cctx = clockCanvas.getContext("2d");
+      cctx.fillStyle = "#09080e";
+      cctx.fillRect(0, 0, 192, 64);
+      cctx.strokeStyle = "#b84dff";
+      cctx.strokeRect(2, 2, 188, 60);
+      cctx.fillStyle = "#e9d5ff";
+      cctx.font = "bold 32px monospace";
+      cctx.fillText(clockStr, 36, 43);
+      clockTex.needsUpdate = true;
+    }
+
+    // --- UI КАРТЫ И ПЛАНШЕТА ---
+    const roomsHud = document.getElementById("roomsHud");
+    function renderHud() {
+      roomsHud.innerHTML = "";
+      state.rooms.forEach((r, idx) => {
+        const div = document.createElement("div");
+        div.className = "room-tile";
+        if (idx === state.selected) div.classList.add("selected");
+        if (r.shielded) div.classList.add("shielded");
+        if (r.attack === "fake") div.classList.add("glitch");
+        if (r.attack === "real") div.classList.add("danger");
+        div.innerHTML = `<span>${r.name}</span><span>${Math.round(r.safety)}%</span>`;
+        div.onclick = () => { playClick(640, 0.04); state.selected = idx; renderHud(); };
+        roomsHud.appendChild(div);
+      });
+      document.getElementById("hudDay").textContent = state.day;
+      document.getElementById("hudShields").textContent = state.shields;
+      document.getElementById("hudSafety").textContent = `${Math.max(0, Math.round(state.roomSafety))}%`;
+      const cur = state.rooms[state.selected];
+      document.getElementById("tabletTarget").textContent =
+        `ЦЕЛЬ: ${cur.name} (${Math.round(cur.safety)}%${cur.shielded ? ", ЩИТ" : ""})`;
+    }
+
+    // --- 3 КНОПКИ НА ПЛАНШЕТЕ (3-5 СЕК ДО 100%) ---
+    const progressFill = document.getElementById("progressFill");
+    const tabletStatus = document.getElementById("tabletStatus");
+    const actionBtns = [...document.querySelectorAll(".act-btn")];
+
+    function runTabletAction(type) {
+      if (state.busy || state.gameOver) return;
+      const room = state.rooms[state.selected];
+      if (type === "protect" && (state.shields <= 0 || room.shielded)) {
+        playClick(200, 0.08);
+        tabletStatus.textContent = room.shielded ? "УЖЕ ЗАЩИЩЕНО" : "НЕТ ЩИТОВ";
+        return;
+      }
+      state.busy = true;
+      actionBtns.forEach((b) => (b.disabled = true));
+      const durationMs = 3000 + Math.random() * 2000; // 3-5 секунд
+      const start = performance.now();
+      tabletStatus.textContent = type === "refresh" ? "ОБНОВЛЕНИЕ..." : type === "protect" ? "ЗАЩИТА..." : "ПРОВЕРКА...";
+      playClick(760, 0.06);
+
+      const tick = (now) => {
+        const p = Math.min(1, (now - start) / durationMs);
+        progressFill.style.width = `${p * 100}%`;
+        if (p < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          if (type === "refresh") {
+            room.attack = null;
+            room.tempTimer = 14; // временно, не навсегда
+            room.safety = Math.min(100, room.safety + 12);
+            tabletStatus.textContent = `${room.name}: СБРОШЕНО НА 14с`;
+          } else if (type === "protect") {
+            state.shields--;
+            room.shielded = true;
+            if (room.attack === "fake") {
+              tabletStatus.textContent = "ОБМАН ПЕРПЛА! ЩИТ ВПУСТУЮ";
+              spawnPurpleWindow("ХА! ЭТО БЫЛ ФЕЙК. ЩИТ СГОРЕЛ.");
+            } else {
+              room.attack = null;
+              tabletStatus.textContent = `${room.name}: ЗАЩИТА НАВСЕГДА`;
+            }
+          } else if (type === "check") {
+            const info = room.attack === "real" ? "РЕАЛЬНАЯ АТАКА!" : room.attack === "fake" ? "ПОДОЗРЕНИЕ НА ФЕЙК" : "СТАБИЛЬНО";
+            tabletStatus.textContent = `${room.name}: ${Math.round(room.safety)}% | ${info}`;
+          }
+          playClick(980, 0.07);
+          progressFill.style.width = "0%";
+          state.busy = false;
+          actionBtns.forEach((b) => (b.disabled = false));
+          renderHud();
+        }
+      };
+      requestAnimationFrame(tick);
+    }
+    actionBtns.forEach((btn) => btn.addEventListener("click", () => runTabletAction(btn.dataset.act)));
+
+    // --- РЕДКИЕ ЧЁРНЫЕ ОКНА ПЕРПЛА С КРЕСТИКОМ ---
+    const phrases = [
+      "0101... ТЫ УВЕРЕН, ЧТО ЭТО НЕ ФЕЙК?",
+      "ТВОЯ КОМНАТА ОСТЫВАЕТ.",
+      "КНОПКА «ЗАЩИТИТЬ» ЛЮБИТ ОШИБКИ."
+    ];
+    function spawnPurpleWindow(customText) {
+      if (state.popupCount >= 2 || state.gameOver) return;
+      state.popupCount++;
+      playGlitchBurst();
+      const win = document.createElement("div");
+      win.className = "purple-win";
+      win.style.left = `${12 + Math.random() * 48}%`;
+      win.style.top = `${22 + Math.random() * 32}%`;
+      win.innerHTML = `
+        <div class="purple-win-bar"><span>PURPLE.SYS</span><button class="purple-win-x">X</button></div>
+        <div class="purple-win-body">${customText || phrases[Math.floor(Math.random() * phrases.length)]}</div>
+      `;
+      win.querySelector(".purple-win-x").onclick = () => {
+        playClick(420, 0.04);
+        win.remove();
+        state.popupCount = Math.max(0, state.popupCount - 1);
+      };
+      document.body.appendChild(win);
+    }
+
+    // --- РЕЖИМЫ КАМЕРЫ И ДЖОЙСТИК ---
+    const joyWrap = document.getElementById("joyWrap");
+    const joyKnob = document.getElementById("joyKnob");
+    const panelBtn = document.getElementById("panelInteractBtn");
+    const joyVec = { x: 0, y: 0 };
+
+    function setMode(m) {
+      playClick(580, 0.05);
+      state.mode = m;
+      document.getElementById("btnViewDesk").classList.toggle("active", m === "desk");
+      document.getElementById("btnViewTablet").classList.toggle("active", m === "tablet");
+      document.getElementById("btnViewWalk").classList.toggle("active", m === "walk");
+      joyWrap.classList.toggle("show", m === "walk");
+      if (m !== "walk") {
+        camera.position.set(0, m === "tablet" ? 1.15 : 1.45, m === "tablet" ? 1.35 : 2.35);
+        panelBtn.classList.remove("show");
+      }
+    }
+    document.getElementById("btnViewDesk").onclick = () => setMode("desk");
+    document.getElementById("btnViewTablet").onclick = () => setMode("tablet");
+    document.getElementById("btnViewWalk").onclick = () => setMode("walk");
+
+    let joyActive = false;
+    joyWrap.addEventListener("pointerdown", (e) => { joyActive = true; joyWrap.setPointerCapture(e.pointerId); });
+    joyWrap.addEventListener("pointermove", (e) => {
+      if (!joyActive) return;
+      const r = joyWrap.getBoundingClientRect();
+      const dx = Math.max(-30, Math.min(30, e.clientX - (r.left + r.width / 2)));
+      const dy = Math.max(-30, Math.min(30, e.clientY - (r.top + r.height / 2)));
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / 30; joyVec.y = dy / 30;
+    });
+    const resetJoy = () => { joyActive = false; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = "translate(0,0)"; };
+    joyWrap.addEventListener("pointerup", resetJoy);
+    joyWrap.addEventListener("pointercancel", resetJoy);
+
+    panelBtn.onclick = () => {
+      playClick(880, 0.08);
+      state.roomSafety = Math.min(100, state.roomSafety + 28);
+      renderHud();
+    };
+
+    // --- ИИ ПЕРПЛА (АТАКИ КАЖДЫЕ 5-9 СЕК) ---
+    function purpleAttack() {
+      if (state.gameOver) return;
+      const flash = document.getElementById("purpleFlash");
+      flash.classList.add("active");
+      state.purpleLightTimer = 0.55;
+      playGlitchBurst();
+      setTimeout(() => flash.classList.remove("active"), 260);
+
+      const roll = Math.random();
+      if (roll < 0.24) {
+        state.roomSafety = Math.max(0, state.roomSafety - (11 + state.day * 1.4));
+      } else {
+        const candidates = state.rooms.filter((r) => !r.shielded);
+        if (candidates.length) {
+          const target = candidates[Math.floor(Math.random() * candidates.length)];
+          const isFake = Math.random() < 0.45;
+          target.attack = isFake ? "fake" : "real";
+          if (isFake) state.lastFakeIdx = state.rooms.indexOf(target);
+        }
+      }
+      if (Math.random() < 0.22) spawnPurpleWindow();
+      renderHud();
+    }
+
+    function triggerIdiotExplosion() {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      playExplosion();
+      pcCase.material.color.setHex(0x11051a);
+      const sc = document.getElementById("screamer");
+      sc.classList.add("show");
+      setTimeout(() => sc.classList.add("blackout"), 1900);
+    }
+    document.getElementById("restartBtn").onclick = () => location.reload();
+
+    // --- ГЛАВНЫЙ ЦИКЛ ---
+    let lastTime = performance.now();
+    let attackAccum = 0;
+    let nextAttackIn = 5 + Math.random() * 4; // 5-9 сек
+
+    function animate(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!state.gameOver) {
+        state.shiftSeconds += dt;
+        if (state.shiftSeconds >= 240) {
+          state.day = Math.min(10, state.day + 1);
+          state.shiftSeconds = 0;
+          state.shields = 3;
+          state.roomSafety = 100;
+          state.rooms.forEach((r) => { r.shielded = false; r.attack = null; r.safety = 100; });
+        }
+
+        // Падение безопасности своей комнаты и комнат под атакой
+        state.roomSafety -= dt * (0.55 + state.day * 0.12);
+        state.rooms.forEach((r) => {
+          if (r.tempTimer > 0) {
+            r.tempTimer -= dt;
+            if (r.tempTimer <= 0 && !r.shielded && Math.random() < 0.65) r.attack = "real";
+          }
+          if (r.attack === "real" && !r.shielded) {
+            r.safety = Math.max(0, r.safety - dt * (1.8 + state.day * 0.25));
+          }
+        });
+
+        attackAccum += dt;
+        if (attackAccum >= nextAttackIn) {
+          attackAccum = 0;
+          nextAttackIn = 5 + Math.random() * 4;
+          purpleAttack();
+        }
+
+        if (state.purpleLightTimer > 0) {
+          state.purpleLightTimer -= dt;
+          purplePoint.intensity = 5.5;
+        } else {
+          purplePoint.intensity = 2.2 + Math.sin(now * 0.008) * 0.4;
+        }
+
+        // Ходьба джойстиком к панели управления
+        if (state.mode === "walk") {
+          camera.position.x = Math.max(-2.6, Math.min(2.4, camera.position.x + joyVec.x * dt * 2.2));
+          camera.position.z = Math.max(-1.05, Math.min(2.7, camera.position.z + joyVec.y * dt * 2.2));
+          const distToPanel = camera.position.distanceTo(controlPanel.position);
+          panelBtn.classList.toggle("show", distToPanel < 1.65);
+          camera.lookAt(controlPanel.position.x, 1.15, controlPanel.position.z);
+        } else if (state.mode === "tablet") {
+          camera.lookAt(0, 0.85, 0.45);
+        } else {
+          camera.lookAt(0, 1.52, -0.4);
+        }
+
+        if (state.roomSafety <= 0) triggerIdiotExplosion();
+        document.getElementById("hudSafety").textContent = `${Math.max(0, Math.round(state.roomSafety))}%`;
+      }
+
+      drawMonitors();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    });
+
+    renderHud();
+    drawMonitors();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
