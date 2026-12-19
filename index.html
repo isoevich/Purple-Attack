@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>С.С.С.А. — Прототип (90-е)</title>
+<style>
+  :root {
+    --bg: #07070b;
+    --panel: #111119;
+    --crt: #18ff7a;
+    --purple: #b43cff;
+    --danger: #ff3b5c;
+    --warn: #ffb830;
+    --border: #2a293d;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: #e6e6f0;
+    font-family: "Courier New", monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #0c0c13;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .hud span { margin-right: 12px; }
+  .hud b { color: var(--crt); }
+  .hud b.danger { color: var(--danger); }
+  .hud b.purple { color: #d68cff; }
+
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* Мониторы */
+  .monitors-wrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 10px;
+    transition: filter 0.25s, opacity 0.25s;
+  }
+  .monitors-wrap.stunned {
+    filter: grayscale(1) contrast(1.6) brightness(0.35);
+  }
+  .monitor-bank {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+  }
+  .bank-title {
+    font-size: 11px;
+    color: #9b99b8;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .cams {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .cam {
+    position: relative;
+    background: #050508;
+    border: 1px solid #262538;
+    border-radius: 4px;
+    padding: 8px;
+    min-height: 78px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .cam.selected { border-color: var(--crt); box-shadow: 0 0 0 1px var(--crt) inset; }
+  .cam.compromised { border-color: var(--danger); opacity: 0.55; }
+  .cam.glitch {
+    background: #2b0842 !important;
+    border-color: var(--purple) !important;
+    box-shadow: 0 0 18px rgba(180, 60, 255, 0.85);
+    transform: translateX(2px);
+  }
+  .cam-top { display: flex; justify-content: space-between; font-size: 11px; }
+  .cam-stab { font-size: 12px; margin-top: 6px; color: var(--crt); }
+  .cam-tag {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #1b1a2b;
+    color: #c8c6e0;
+  }
+  .cam-tag.shield { background: #123625; color: var(--crt); }
+  .cam-tag.alert { background: #3b1224; color: #ff8aa1; }
+
+  /* Переключение взгляда */
+  .view-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  button {
+    background: #191827;
+    color: #f0effa;
+    border: 1px solid #3c3a59;
+    border-radius: 5px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--purple); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { border-color: var(--crt); color: var(--crt); }
+  button.danger { border-color: var(--danger); color: #ff9cb0; }
+
+  /* Планшет */
+  .tablet {
+    background: #101018;
+    border: 2px solid #35334d;
+    border-radius: 8px;
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tablet.active { display: flex; }
+  .tablet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 6px;
+  }
+  .room-btn.selected {
+    background: #231636;
+    border-color: var(--purple);
+    color: #e6b8ff;
+  }
+  .actions, .upgrades {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bar-wrap {
+    background: #07070b;
+    border: 1px solid #2b2940;
+    height: 18px;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #5e17eb, var(--crt));
+    transition: width 0.1s linear;
+  }
+  .bar-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+  }
+  .log {
+    background: #08080d;
+    border: 1px solid #222133;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: #b9b7d6;
+    max-height: 92px;
+    overflow-y: auto;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 5, 9, 0.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    padding: 20px;
+    z-index: 20;
+  }
+  .overlay.show { display: flex; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hud">
+    <span>С.С.С.А. // СМЕНА: <b id="clock">00:00</b></span>
+    <span>БЕЗОПАСНОСТЬ: <b id="sec">100%</b></span>
+    <span>ЗАРЯДОВ ЗАЩИТЫ: <b id="shields" class="purple">3</b></span>
+    <span>ЭНЕРГИЯ АПГРЕЙДОВ: <b id="pts">0</b></span>
+    <span>СТАТУС PURPLE: <b id="aiStatus">ОЖИДАНИЕ</b></span>
+  </div>
+  <div class="view-bar">
+    <button id="btnLookUp" class="primary">▲ Поднять голову (Камеры)</button>
+    <button id="btnLookDown">▼ Опустить голову (Планшет)</button>
+  </div>
+</header>
+
+<main class="stage">
+  <div id="monitorsWrap" class="monitors-wrap">
+    <div class="monitor-bank">
+      <div class="bank-title">МОНИТОР A — СЕКТОР СЕТИ</div>
+      <div id="camsA" class="cams"></div>
+    </div>
+    <div class="monitor-bank">
+      <div class="bank-title">МОНИТОР B — УЗЛЫ ДОСТУПА</div>
+      <div id="camsB" class="cams"></div>
+    </div>
+  </div>
+
+  <section id="tablet" class="tablet active">
+    <div style="font-size:12px; color:#b9b7d6;">
+      Выбран узел: <b id="selectedLabel">—</b> |
+      Режим: <b id="knownFlag">НЕИЗВЕСТНО</b>
+    </div>
+    <div id="roomButtons" class="tablet-grid"></div>
+
+    <div class="bar-wrap">
+      <div id="loadFill" class="bar-fill"></div>
+      <div id="loadText" class="bar-text">ОЧЕРЕДЬ ПУСТА (90-х БАС-ШИНА)</div>
+    </div>
+
+    <div class="actions">
+      <button id="actShow">Показать (% стабильности)</button>
+      <button id="actRefresh">Обновить (сброс тревоги)</button>
+      <button id="actProtect" class="danger">Защитить (3 заряда)</button>
+    </div>
+
+    <div class="upgrades">
+      <button id="upgSpeed">Апгрейд: Скорость загрузки (ур. <span id="lvlSpeed">1</span>)</button>
+      <button id="upgAudio">Апгрейд: Аудио-сенсоры (ур. <span id="lvlAudio">1</span>)</button>
+      <button id="upgStun" class="primary">Оглушить сеть и Purple (КД: <span id="stunCd">0</span>с)</button>
+    </div>
+
+    <div id="log" class="log"></div>
+  </section>
+</main>
+
+<div id="overlay" class="overlay">
+  <h2 id="endTitle">СВЯЗЬ ПОТЕРЯНА</h2>
+  <p id="endReason"></p>
+  <button id="restartBtn" class="primary">Перезапустить смену</button>
+</div>
+
+<script>
+const ROOMS = [
+  { id: "R1", name: "Шлюз-01", bank: "A", core: true },
+  { id: "R2", name: "Архив-02", bank: "A", core: false },
+  { id: "R3", name: "Порт-03", bank: "A", core: true },
+  { id: "R4", name: "Буфер-04", bank: "A", core: false },
+  { id: "R5", name: "Ядро-05", bank: "B", core: true },
+  { id: "R6", name: "Реле-06", bank: "B", core: false },
+  { id: "R7", name: "Туннель-07", bank: "B", core: true },
+  { id: "R8", name: "Кэш-08", bank: "B", core: false }
+];
+
+let state;
+let audioCtx = null;
+
+function beep(freq = 220, dur = 0.14, type = "sawtooth", gainVal = 0.12) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = gainVal;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+
+function logMsg(msg) {
+  const el = document.getElementById("log");
+  const line = document.createElement("div");
+  line.textContent = `[${fmtTime(state.secElapsed)}] ${msg}`;
+  el.prepend(line);
+}
+
+function fmtTime(s) {
+  const m = String(Math.floor(s / 60)).padStart(2, "0");
+  const r = String(s % 60).padStart(2, "0");
+  return `${m}:${r}`;
+}
+
+function initGame() {
+  state = {
+    secElapsed: 0,
+    security: 100,
+    shields: 3,
+    pts: 0,
+    selected: ROOMS[0].id,
+    lvlSpeed: 1,
+    lvlAudio: 1,
+    stunLeft: 0,
+    stunCd: 0,
+    attackTimer: 7,
+    targetId: null,
+    isBluff: false,
+    task: null, // { type, roomId, elapsed, total }
+    gameOver: false,
+    rooms: ROOMS.map(r => ({
+      ...r,
+      stability: 100,
+      revealed: false,
+      shieldLeft: 0,
+      compromised: false,
+      glitchLeft: 0,
+      falseAlarm: false
+    }))
+  };
+  document.getElementById("overlay").classList.remove("show");
+  document.getElementById("log").innerHTML = "";
+  renderRooms();
+  logMsg("Purple в сети. Следи за вспышками на камерах и звуком.");
+  updateHUD();
+}
+
+function renderRooms() {
+  const camsA = document.getElementById("camsA");
+  const camsB = document.getElementById("camsB");
+  const btns = document.getElementById("roomButtons");
+  camsA.innerHTML = "";
+  camsB.innerHTML = "";
+  btns.innerHTML = "";
+
+  for (const r of state.rooms) {
+    const div = document.createElement("div");
+    div.className = "cam";
+    div.id = "cam-" + r.id;
+    div.onclick = () => { state.selected = r.id; updateHUD(); };
+    div.innerHTML = `
+      <div class="cam-top"><b>${r.id} ${r.name}</b><span id="flag-${r.id}"></span></div>
+      <div class="cam-stab" id="stab-${r.id}">СТАБ: ??%</div>
+      <div class="cam-tag" id="tag-${r.id}">НОРМА</div>
+    `;
+    (r.bank === "A" ? camsA : camsB).appendChild(div);
+
+    const b = document.createElement("button");
+    b.className = "room-btn";
+    b.id = "btn-" + r.id;
+    b.textContent = `${r.id} ${r.name}`;
+    b.onclick = () => { state.selected = r.id; updateHUD(); };
+    btns.appendChild(b);
+  }
+}
+
+function startTask(type, baseSec) {
+  if (state.task || state.gameOver) return;
+  const mult = Math.max(0.35, 1 - (state.lvlSpeed - 1) * 0.22);
+  const total = Math.max(1.2, +(baseSec * mult).toFixed(1));
+  state.task = { type, roomId: state.selected, elapsed: 0, total };
+  logMsg(`Загрузка [${type}] для ${state.selected} (${total}с)...`);
+}
+
+function finishTask(task) {
+  const r = state.rooms.find(x => x.id === task.roomId);
+  if (!r || r.compromised) return;
+
+  if (task.type === "SHOW") {
+    r.revealed = true;
+    logMsg(`${r.id}: стабильность ${Math.round(r.stability)}%${r.falseAlarm ? " [ЛОЖНАЯ ТРЕВОГА]" : ""}.`);
+  } else if (task.type === "REFRESH") {
+    r.falseAlarm = false;
+    r.revealed = true;
+    r.stability = Math.min(100, r.stability + 12);
+    logMsg(`${r.id}: узел обновлён, тревога снята.`);
+  } else if (task.type === "PROTECT") {
+    if (state.shields <= 0) {
+      logMsg("Нет зарядов защиты!");
+      return;
+    }
+    state.shields--;
+    r.shieldLeft = 18;
+    if (state.targetId === r.id && state.isBluff) {
+      logMsg(`ВНИМАНИЕ: ты потратил защиту на блеф в ${r.id}!`);
+    } else {
+      logMsg(`${r.id}: защита активирована на 18с.`);
+    }
+  }
+  beep(520, 0.08, "triangle", 0.08);
+}
+
+function launchAttack() {
+  const alive = state.rooms.filter(r => !r.compromised);
+  if (!alive.length) return;
+
+  const coreAlive = alive.filter(r => r.core);
+  const isBluff = Math.random() < 0.45;
+  const pool = (!isBluff && coreAlive.length) ? coreAlive : alive;
+  const target = pool[Math.floor(Math.random() * pool.length)];
+
+  state.targetId = target.id;
+  state.isBluff = isBluff;
+  target.glitchLeft = 1;
+  if (isBluff) target.falseAlarm = true;
+
+  // Звук с монитора (усиливается апгрейдом аудио)
+  const vol = Math.min(0.32, 0.12 + (state.lvlAudio - 1) * 0.07);
+  beep(125, 0.25, "sawtooth", vol);
+  setTimeout(() => beep(980, 0.12, "square", vol * 0.7), 90);
+
+  if (state.lvlAudio >= 2) {
+    logMsg(`СЕНСОР: резкий всплеск в банке ${target.bank} (${isBluff ? "возможен блеф" : "высокий риск"})!`);
+  } else {
+    logMsg("МОНИТОР: резкий звук и сбой! Проверяй комнаты.");
+  }
+}
+
+function triggerStun() {
+  if (state.stunCd > 0 || state.gameOver) return;
+  state.stunLeft = 5;
+  state.stunCd = 32;
+  beep(80, 0.45, "sawtooth", 0.18);
+  logMsg("ОГЛУШЕНИЕ: камеры и Purple погашены на 5с.");
+}
+
+function endGame(title, reason) {
+  state.gameOver = true;
+  document.getElementById("endTitle").textContent = title;
+  document.getElementById("endReason").textContent = reason;
+  document.getElementById("overlay").classList.add("show");
+}
+
+function updateHUD() {
+  document.getElementById("clock").textContent = fmtTime(state.secElapsed);
+  document.getElementById("sec").textContent = Math.max(0, Math.round(state.security)) + "%";
+  document.getElementById("sec").className = state.security < 35 ? "danger" : "";
+  document.getElementById("shields").textContent = state.shields;
+  document.getElementById("pts").textContent = state.pts;
+  document.getElementById("aiStatus").textContent =
+    state.stunLeft > 0 ? `ОГЛУШЁН (${state.stunLeft}с)` : (state.targetId ? `АТАКА -> ${state.targetId}` : "СКАНИРУЕТ");
+
+  document.getElementById("monitorsWrap").classList.toggle("stunned", state.stunLeft > 0);
+  document.getElementById("lvlSpeed").textContent = state.lvlSpeed;
+  document.getElementById("lvlAudio").textContent = state.lvlAudio;
+  document.getElementById("stunCd").textContent = state.stunCd;
+
+  const sel = state.rooms.find(r => r.id === state.selected);
+  document.getElementById("selectedLabel").textContent = `${sel.id} ${sel.name}`;
+  document.getElementById("knownFlag").textContent = sel.revealed ? `${Math.round(sel.stability)}%` : "СКРЫТО";
+
+  document.getElementById("actProtect").disabled = state.shields <= 0 || sel.compromised || !!state.task;
+  document.getElementById("actShow").disabled = sel.compromised || !!state.task;
+  document.getElementById("actRefresh").disabled = sel.compromised || !!state.task;
+  document.getElementById("upgSpeed").disabled = state.pts < 2;
+  document.getElementById("upgAudio").disabled = state.pts < 2;
+  document.getElementById("upgStun").disabled = state.stunCd > 0;
+
+  for (const r of state.rooms) {
+    const cam = document.getElementById("cam-" + r.id);
+    const btn = document.getElementById("btn-" + r.id);
+    cam.classList.toggle("selected", r.id === state.selected);
+    cam.classList.toggle("compromised", r.compromised);
+    cam.classList.toggle("glitch", r.glitchLeft > 0);
+    btn.classList.toggle("selected", r.id === state.selected);
+
+    document.getElementById("stab-" + r.id).textContent =
+      r.compromised ? "ЗАХВАЧЕН" : (r.revealed ? `СТАБ: ${Math.round(r.stability)}%` : "СТАБ: ??%");
+
+    const tag = document.getElementById("tag-" + r.id);
+    if (r.compromised) { tag.textContent = "ПОТЕРЯН"; tag.className = "cam-tag alert"; }
+    else if (r.shieldLeft > 0) { tag.textContent = `ЩИТ ${r.shieldLeft}с`; tag.className = "cam-tag shield"; }
+    else if (r.falseAlarm) { tag.textContent = "ШУМ/БЛЕФ"; tag.className = "cam-tag alert"; }
+    else { tag.textContent = r.core ? "КЛЮЧЕВОЙ" : "НОРМА"; tag.className = "cam-tag"; }
+  }
+
+  const fill = document.getElementById("loadFill");
+  const text = document.getElementById("loadText");
+  if (state.task) {
+    const pct = Math.min(100, (state.task.elapsed / state.task.total) * 100);
+    fill.style.width = pct + "%";
+    text.textContent = `${state.task.type} [${state.task.roomId}] — ${Math.round(pct)}%`;
+  } else {
+    fill.style.width = "0%";
+    text.textContent = "ОЧЕРЕДЬ ПУСТА (90-х БАС-ШИНА)";
+  }
+}
+
+setInterval(() => {
+  if (!state || state.gameOver) return;
+  state.secElapsed++;
+  if (state.secElapsed % 10 === 0) state.pts++;
+  if (state.stunCd > 0) state.stunCd--;
+
+  if (state.task) {
+    state.task.elapsed += 1;
+    if (state.task.elapsed >= state.task.total) {
+      const done = state.task;
+      state.task = null;
+      finishTask(done);
+    }
+  }
+
+  for (const r of state.rooms) {
+    if (r.glitchLeft > 0) r.glitchLeft--;
+    if (r.shieldLeft > 0) r.shieldLeft--;
+  }
+
+  if (state.stunLeft > 0) {
+    state.stunLeft--;
+  } else {
+    state.attackTimer--;
+    if (state.attackTimer <= 0) {
+      launchAttack();
+      state.attackTimer = Math.max(5, 11 - Math.floor(state.secElapsed / 35));
+    }
+    if (state.targetId) {
+      const t = state.rooms.find(r => r.id === state.targetId);
+      if (t && !t.compromised && t.shieldLeft <= 0) {
+        const dmg = state.isBluff ? 2.5 : 8.5;
+        t.stability = Math.max(0, t.stability - dmg);
+        if (t.stability === 0) {
+          t.compromised = true;
+          state.security -= t.core ? 30 : 15;
+          logMsg(`ПРОВАЛ: Purple захватил ${t.id} ${t.name}!`);
+          state.targetId = null;
+        }
+      }
+    }
+  }
+
+  if (state.security <= 0 || state.rooms.filter(r => r.core && !r.compromised).length === 0) {
+    endGame("С.С.С.А. ПАЛА", "Purple захватил ключевые узлы и вытеснил тебя из сети.");
+  }
+  updateHUD();
+}, 1000);
+
+document.getElementById("btnLookUp").onclick = () => {
+  document.getElementById("monitorsWrap").style.display = "grid";
+  document.getElementById("tablet").classList.remove("active");
+};
+document.getElementById("btnLookDown").onclick = () => {
+  document.getElementById("tablet").classList.add("active");
+};
+document.getElementById("actShow").onclick = () => startTask("SHOW", 3.5);
+document.getElementById("actRefresh").onclick = () => startTask("REFRESH", 4.5);
+document.getElementById("actProtect").onclick = () => startTask("PROTECT", 5.0);
+document.getElementById("upgSpeed").onclick = () => { if (state.pts >= 2) { state.pts -= 2; state.lvlSpeed++; logMsg("Скорость загрузок улучшена."); updateHUD(); } };
+document.getElementById("upgAudio").onclick = () => { if (state.pts >= 2) { state.pts -= 2; state.lvlAudio++; logMsg("Аудио-сенсоры улучшены."); updateHUD(); } };
+document.getElementById("upgStun").onclick = triggerStun;
+document.getElementById("restartBtn").onclick = initGame;
+
+initGame();
+</script>
+</body>
+</html>
