@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PurOneZeroPle</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    :root {
+      --bg: #07050c;
+      --purple: #b84dff;
+      --purple-dark: #4a1275;
+      --purple-glow: rgba(184, 77, 255, 0.55);
+      --danger: #ff2a5f;
+      --ok: #6dff9b;
+      --shield: #38bdf8;
+      --panel: #110d1b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      image-rendering: pixelated;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: #f3e8ff;
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+    }
+
+    /* Эффект старого CRT-монитора */
+    .crt::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px, transparent 2px, transparent 4px),
+        radial-gradient(circle at center, transparent 60%, rgba(0,0,0,0.75) 100%);
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+    }
+    .screen.active { display: flex; }
+
+    /* ---------- ГЛАВНОЕ МЕНЮ ---------- */
+    #menuScreen {
+      position: fixed;
+      inset: 0;
+      background: #06040a;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+    }
+
+    #menuBg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    .eyes-wrap {
+      position: absolute;
+      top: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 44px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .eye {
+      width: 58px;
+      height: 36px;
+      background: #140522;
+      border: 3px solid var(--purple);
+      box-shadow: 0 0 24px var(--purple-glow), inset 0 0 12px #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pupil {
+      width: 18px;
+      height: 22px;
+      background: radial-gradient(circle, #fff 10%, var(--purple) 55%, #5b189a 100%);
+      box-shadow: 0 0 14px var(--purple);
+      transition: transform 0.08s linear;
+    }
+
+    .menu-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 18px;
+      margin-top: 90px;
+      max-width: 340px;
+    }
+
+    .game-title {
+      font-size: clamp(18px, 5vw, 28px);
+      color: #fff;
+      text-shadow: 3px 3px 0 var(--purple-dark), 0 0 18px var(--purple-glow);
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+
+    .pixel-btn {
+      width: 240px;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 12px;
+      color: #fff;
+      background: linear-gradient(135deg, #6b21a8 0%, #b84dff 55%, #4c1d95 100%);
+      border: 3px solid #e9d5ff;
+      box-shadow: 4px 4px 0 #24073b, 0 0 14px rgba(184, 77, 255, 0.35);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s, filter 0.1s;
+    }
+
+    .pixel-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #24073b;
+    }
+    .pixel-btn:hover { filter: brightness(1.15); }
+
+    /* Модалки (Об авторе / Настройки) */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(5, 3, 9, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal.show { display: flex; }
+
+    .modal-box {
+      width: min(92vw, 400px);
+      background: #120c1f;
+      border: 3px solid var(--purple);
+      box-shadow: 0 0 28px var(--purple-glow);
+      padding: 18px;
+      font-size: 10px;
+      line-height: 1.7;
+    }
+    .modal-box h3 { margin: 0 0 12px; color: var(--purple); font-size: 12px; }
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0;
+    }
+
+    /* ---------- ЭКРАН ПЕРЕХОДА "ДЕНЬ 1" ---------- */
+    #dayIntro {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+    #dayIntro.show { opacity: 1; pointer-events: auto; }
+    #dayIntro span {
+      color: #fff;
+      font-size: clamp(22px, 6vw, 38px);
+      text-shadow: 0 0 16px rgba(255,255,255,0.6);
+      letter-spacing: 3px;
+    }
+
+    /* ---------- ОФИС ---------- */
+    #officeScreen {
+      background: radial-gradient(circle at 50% 40%, #1d1430 0%, #09070f 75%);
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+    #officeScreen.visible { opacity: 1; }
+
+    .top-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 15;
+    }
+
+    .hud-chip {
+      background: rgba(14, 10, 22, 0.9);
+      border: 2px solid #59337d;
+      padding: 6px 8px;
+      font-size: 9px;
+    }
+    .hud-chip b { color: var(--purple); }
+
+    /* Красная стрелка выхода к отчетам комнаты */
+    .red-arrow-btn {
+      background: #420816;
+      color: #ffccd5;
+      border: 2px solid var(--danger);
+      box-shadow: 0 0 12px rgba(255, 42, 95, 0.5);
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 9px;
+      cursor: pointer;
+    }
+
+    /* Два монитора по 4 камеры */
+    .monitors-area {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-content: center;
+      margin: 8px 0;
+    }
+
+    @media (max-width: 680px) {
+      .monitors-area { grid-template-columns: 1fr; gap: 8px; }
+    }
+
+    .monitor-frame {
+      background: #17131f;
+      border: 4px solid #3c324a;
+      box-shadow: inset 0 0 18px #000, 0 0 16px rgba(0,0,0,0.7);
+      padding: 8px;
+    }
+
+    .monitor-label {
+      font-size: 8px;
+      color: #b794d4;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .cam-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .cam-card {
+      height: 76px;
+      background: #0d1214;
+      border: 2px solid #2c403c;
+      position: relative;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    /* Минималистичная схема комнаты внутри камеры */
+    .cam-card::before {
+      content: "";
+      position: absolute;
+      inset: 14px 10px 10px 10px;
+      border: 1px dashed rgba(109, 255, 155, 0.25);
+      pointer-events: none;
+    }
+
+    .cam-card.purple-flash {
+      background: #4c1178 !important;
+      border-color: #e879f9 !important;
+      box-shadow: 0 0 18px var(--purple);
+    }
+
+    .cam-card.shielded {
+      border-color: var(--shield);
+      background: #0c2230;
+    }
+
+    .cam-card.captured {
+      border-color: var(--danger);
+      background: #2f0914;
+    }
+
+    .cam-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      z-index: 2;
+    }
+
+    .cam-status {
+      font-size: 7px;
+      color: var(--ok);
+      z-index: 2;
+    }
+    .cam-card.captured .cam-status { color: var(--danger); }
+    .cam-card.shielded .cam-status { color: var(--shield); }
+
+    /* Полупрозрачная кнопка планшета внизу (как во FNaF) */
+    .fnaf-bar {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      justify-content: center;
+      padding-bottom: 4px;
+    }
+
+    .tablet-toggle {
+      width: min(88vw, 420px);
+      padding: 10px;
+      font-family: inherit;
+      font-size: 10px;
+      color: #fff;
+      background: rgba(184, 77, 255, 0.24);
+      border: 2px solid rgba(233, 213, 255, 0.55);
+      backdrop-filter: blur(2px);
+      cursor: pointer;
+    }
+
+    /* ---------- ПЛАНШЕТ ---------- */
+    #tabletOverlay {
+      position: fixed;
+      inset: 10px 10px 56px 10px;
+      z-index: 28;
+      background: #0e0b16;
+      border: 4px solid var(--purple);
+      box-shadow: 0 0 28px rgba(0,0,0,0.9), inset 0 0 20px #000;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      transform: translateY(115%);
+      transition: transform 0.24s ease;
+    }
+    #tabletOverlay.open { transform: translateY(0); }
+
+    .tablet-rooms {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .t-room {
+      padding: 8px 4px;
+      font-family: inherit;
+      font-size: 8px;
+      background: #171226;
+      color: #e9d5ff;
+      border: 2px solid #4c2d73;
+      cursor: pointer;
+      text-align: center;
+    }
+    .t-room.selected { border-color: #fff; background: #3b1761; }
+    .t-room.shielded { border-color: var(--shield); color: #bae6fd; }
+    .t-room.captured { border-color: var(--danger); color: #ff8fa3; }
+
+    .tablet-info {
+      background: #07050c;
+      border: 2px solid #35234d;
+      padding: 8px;
+      font-size: 9px;
+      line-height: 1.6;
+      margin-bottom: 8px;
+      min-height: 48px;
+    }
+
+    .tablet-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .t-act {
+      padding: 10px 4px;
+      font-family: inherit;
+      font-size: 8px;
+      color: #fff;
+      background: linear-gradient(135deg, #581c87, #9333ea);
+      border: 2px solid #e9d5ff;
+      cursor: pointer;
+    }
+    .t-act:disabled { opacity: 0.4; cursor: not-allowed; }
+    .t-act.protect { background: linear-gradient(135deg, #0369a1, #38bdf8); color: #041521; }
+
+    .dl-box {
+      margin-top: auto;
+      background: #151021;
+      border: 2px solid #4b2d73;
+      padding: 8px;
+      font-size: 8px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #07050c;
+      border: 1px solid #6b3fa0;
+      margin: 6px 0;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #7e22ce, #e879f9);
+    }
+
+    /* ---------- ОТЧЁТЫ СВОЕЙ КОМНАТЫ (КРАСНАЯ СТРЕЛОЧКА) ---------- */
+    #selfRoomScreen {
+      background: #0c0912;
+      flex-direction: column;
+      padding: 16px;
+      justify-content: space-between;
+      z-index: 40;
+    }
+
+    .code-console {
+      flex: 1;
+      background: #050806;
+      border: 3px solid #2b4a32;
+      padding: 12px;
+      font-size: 9px;
+      color: var(--ok);
+      overflow: hidden;
+      margin: 12px 0;
+      line-height: 1.8;
+      white-space: pre-wrap;
+    }
+
+    /* ---------- ПРОИГРЫШ / ВЗРЫВ ---------- */
+    #gameOverScreen {
+      background: #1b002e;
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+    #gameOverScreen.explode { animation: boom 0.14s 6 alternate; }
+    @keyframes boom {
+      from { background: #5a001e; transform: translate(-4px, 3px); }
+      to { background: #2d004d; transform: translate(4px, -3px); }
+    }
+    #gameOverScreen h2 {
+      font-size: clamp(16px, 5vw, 26px);
+      color: #ff4d79;
+      text-shadow: 0 0 14px var(--danger);
+      margin-bottom: 12px;
+    }
+    #gameOverScreen p { font-size: 10px; line-height: 1.7; margin-bottom: 20px; }
+  </style>
+</head>
+<body class="crt">
+
+  <!-- ГЛАВНОЕ МЕНЮ -->
+  <div id="menuScreen" class="screen active">
+    <canvas id="menuBg"></canvas>
+    <div class="eyes-wrap">
+      <div class="eye"><div class="pupil" id="pupilL"></div></div>
+      <div class="eye"><div class="pupil" id="pupilR"></div></div>
+    </div>
+    <div class="menu-content">
+      <div class="game-title">PurOneZeroPle</div>
+      <button class="pixel-btn" id="btnPlay">▶ ИГРАТЬ</button>
+      <button class="pixel-btn" id="btnAbout">★ ОБ АВТОРЕ</button>
+      <button class="pixel-btn" id="btnSettings">⚙ НАСТРОЙКИ</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА: ОБ АВТОРЕ -->
+  <div class="modal" id="aboutModal">
+    <div class="modal-box">
+      <h3>ОБ АВТОРЕ</h3>
+      <p>Разработчик: Isoevich Isov</p>
+      <p>Проект: PurOneZeroPle (С.С.С.А.)</p>
+      <p>Мини-сюжетная хоррор-аркада. Без доната.</p>
+      <button class="pixel-btn" style="width:100%; text-align:center; margin-top:10px;" onclick="closeModals()">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА: НАСТРОЙКИ -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-box">
+      <h3>НАСТРОЙКИ</h3>
+      <div class="setting-row">
+        <span>ЗВУК</span>
+        <button class="pixel-btn" style="width:110px; padding:6px; text-align:center;" id="toggleSound">ВКЛ</button>
+      </div>
+      <div class="setting-row">
+        <span>ЭФФЕКТ CRT</span>
+        <button class="pixel-btn" style="width:110px; padding:6px; text-align:center;" id="toggleCrt">ВКЛ</button>
+      </div>
+      <button class="pixel-btn" style="width:100%; text-align:center; margin-top:12px;" onclick="closeModals()">ГОТОВО</button>
+    </div>
+  </div>
+
+  <!-- ПЕРЕХОД "ДЕНЬ 1" -->
+  <div id="dayIntro"><span>День 1</span></div>
+
+  <!-- ОФИС -->
+  <div id="officeScreen" class="screen">
+    <div class="top-hud">
+      <div class="hud-chip">СМЕНА: <b id="clockText">20:00</b></div>
+      <div class="hud-chip">СЕТЬ: <b id="netText">100%</b></div>
+      <div class="hud-chip">ЗАХВАЧЕНО: <b id="capText">0/9</b></div>
+      <button class="red-arrow-btn" id="btnToSelfRoom">◀ ОТЧЁТЫ</button>
+    </div>
+
+    <div class="monitors-area">
+      <div class="monitor-frame">
+        <div class="monitor-label"><span>МОНИТОР A</span><span>БЛОК 1–4</span></div>
+        <div class="cam-grid" id="monA"></div>
+      </div>
+      <div class="monitor-frame">
+        <div class="monitor-label"><span>МОНИТОР B</span><span>БЛОК 5–8</span></div>
+        <div class="cam-grid" id="monB"></div>
+      </div>
+    </div>
+
+    <!-- ПЛАНШЕТ -->
+    <div id="tabletOverlay">
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:#d8b4fe;">
+        <span>ПЛАНШЕТ С.С.С.А.</span>
+        <span>ЗАРЯДЫ: <b id="chargeText">1/2</b></span>
+      </div>
+      <div class="tablet-rooms" id="tabletRooms"></div>
+      <div class="tablet-info" id="tabletInfo">ВЫБЕРИ КОМНАТУ И ДЕЙСТВИЕ.</div>
+      <div class="tablet-actions">
+        <button class="t-act" id="actCheck">ПРОВЕРИТЬ</button>
+        <button class="t-act" id="actRefresh">ОБНОВИТЬ</button>
+        <button class="t-act protect" id="actProtect">ОБЕЗОПАСИТЬ</button>
+      </div>
+      <div class="dl-box">
+        <div style="display:flex; justify-content:space-between;">
+          <span>ЗАГРУЗКА ЗАЩИТЫ</span>
+          <span id="dlPct">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="dlFill"></div></div>
+        <button class="t-act" style="width:100%;" id="btnDownload">ЗАГРУЗИТЬ ЗАРЯД</button>
+      </div>
+    </div>
+
+    <!-- ПОЛУПРОЗРАЧНАЯ КНОПКА ВНИЗУ (FNaF) -->
+    <div class="fnaf-bar">
+      <button class="tablet-toggle" id="btnTabletToggle">▲ / ▼ ПЛАНШЕТ</button>
+    </div>
+  </div>
+
+  <!-- ОТЧЁТЫ СВОЕЙ КОМНАТЫ (9-Я КОМНАТА) -->
+  <div id="selfRoomScreen" class="screen">
+    <div class="top-hud">
+      <div class="hud-chip">МОЯ КОМНАТА (9): <b id="selfStabText">100%</b></div>
+      <button class="red-arrow-btn" id="btnBackOffice">▶ К МОНИТОРАМ</button>
+    </div>
+
+    <div class="code-console" id="codeConsole"></div>
+
+    <div class="dl-box">
+      <div style="display:flex; justify-content:space-between;">
+        <span>ПЕРЕЗАГРУЗКА КОДА</span>
+        <span id="selfLoadPct">0%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="selfLoadFill"></div></div>
+      <div style="margin-bottom:6px;">СКОРОСТЬ ИНТЕРНЕТА: <b id="selfNetText">100%</b></div>
+      <button class="pixel-btn" style="width:100%; text-align:center;" id="btnRebootSelf">ПЕРЕЗАГРУЗИТЬ СИСТЕМУ</button>
+    </div>
+  </div>
+
+  <!-- ЭКРАН ПРОИГРЫША / ПОБЕДЫ -->
+  <div id="gameOverScreen" class="screen">
+    <h2 id="endTitle">БЛОК ПК ВЗОРВАЛСЯ!</h2>
+    <p id="endDesc">Перпл захватил большинство комнат комплекса С.С.С.А.</p>
+    <button class="pixel-btn" style="text-align:center;" id="btnRestart">НАЧАТЬ ЗА НАНОВО?</button>
+  </div>
+
+  <script>
+    // --- НАСТРОЙКИ И ЗВУК ---
+    let soundOn = true;
+    let crtOn = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function beep(freq = 500, dur = 0.06, type = 'square', vol = 0.06) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function boomSound() {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        const len = audioCtx.sampleRate * 0.7;
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const s = audioCtx.createBufferSource();
+        const g = audioCtx.createGain();
+        g.gain.value = 0.25;
+        s.buffer = buf;
+        s.connect(g);
+        g.connect(audioCtx.destination);
+        s.start();
+      } catch {}
+    }
+
+    // --- ФОН МЕНЮ: КОДЫ, ФИОЛЕТОВЫЕ НИТИ И СЛЕДЯЩИЕ ЗРАЧКИ ---
+    const bgCanvas = document.getElementById('menuBg');
+    const bgCtx = bgCanvas.getContext('2d');
+    function resizeBg() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeBg);
+    resizeBg();
+
+    const cols = Array.from({ length: 28 }, (_, i) => ({
+      x: (i / 28) * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      spd: 0.6 + Math.random() * 1.4
+    }));
+
+    function drawMenuBg() {
+      bgCtx.fillStyle = 'rgba(6, 4, 10, 0.22)';
+      bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+      // Фиолетовые нити
+      bgCtx.strokeStyle = 'rgba(184, 77, 255, 0.16)';
+      bgCtx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        bgCtx.beginPath();
+        const yBase = (bgCanvas.height / 6) * i;
+        bgCtx.moveTo(0, yBase);
+        bgCtx.quadraticCurveTo(
+          bgCanvas.width * 0.5,
+          yBase + Math.sin(Date.now() * 0.001 + i) * 40,
+          bgCanvas.width,
+          yBase
+        );
+        bgCtx.stroke();
+      }
+
+      // Очертания кодов
+      bgCtx.fillStyle = 'rgba(192, 132, 252, 0.35)';
+      bgCtx.font = '12px monospace';
+      cols.forEach(c => {
+        const ch = Math.random() > 0.5 ? '1' : '0';
+        bgCtx.fillText(ch, c.x, c.y);
+        c.y += c.spd;
+        if (c.y > bgCanvas.height) {
+          c.y = -10;
+          c.x = Math.random() * bgCanvas.width;
+        }
+      });
+      requestAnimationFrame(drawMenuBg);
+    }
+    drawMenuBg();
+
+    // Зрачки следят за курсором / касанием
+    function moveEyes(x, y) {
+      const dx = (x / window.innerWidth - 0.5) * 20;
+      const dy = (y / window.innerHeight - 0.5) * 10;
+      document.getElementById('pupilL').style.transform = `translate(${dx}px, ${dy}px)`;
+      document.getElementById('pupilR').style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+    window.addEventListener('pointermove', e => moveEyes(e.clientX, e.clientY));
+
+    // --- МОДАЛКИ ---
+    window.closeModals = () => {
+      document.getElementById('aboutModal').classList.remove('show');
+      document.getElementById('settingsModal').classList.remove('show');
+    };
+    document.getElementById('btnAbout').onclick = () => {
+      beep(620);
+      document.getElementById('aboutModal').classList.add('show');
+    };
+    document.getElementById('btnSettings').onclick = () => {
+      beep(620);
+      document.getElementById('settingsModal').classList.add('show');
+    };
+    document.getElementById('toggleSound').onclick = (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? 'ВКЛ' : 'ВЫКЛ';
+    };
+    document.getElementById('toggleCrt').onclick = (e) => {
+      crtOn = !crtOn;
+      document.body.classList.toggle('crt', crtOn);
+      e.target.textContent = crtOn ? 'ВКЛ' : 'ВЫКЛ';
+    };
+
+    // --- СОСТОЯНИЕ ИГРЫ ---
+    let state = null;
+    let gameLoop = null;
+    let purpleTargets = [1, 3, 5, 7]; // конкретные комнаты-цели Перпла
+
+    function resetState() {
+      state = {
+        running: false,
+        seconds: 0, // 0..240 -> 20:00..00:00 (1 сек = 1 игровая мин)
+        selected: 0,
+        tabletOpen: false,
+        charges: 1, // макс 2
+        downloading: false,
+        dlProgress: 0,
+        selfStability: 100,
+        selfRebooting: false,
+        selfProgress: 0,
+        selfCaptured: false,
+        attackTimer: 5,
+        rooms: Array.from({ length: 8 }, (_, i) => ({
+          id: i,
+          name: `RM-0${i + 1}`,
+          stability: 100,
+          shielded: false,
+          captured: false,
+          underAttack: false,
+          flash: 0
+        }))
+      };
+    }
+
+    function getNetSpeed() {
+      const avg = state.rooms.reduce((s, r) => s + (r.captured ? 0 : r.stability), 0) / 8;
+      return Math.max(15, Math.round(avg));
+    }
+
+    function renderCameras() {
+      const monA = document.getElementById('monA');
+      const monB = document.getElementById('monB');
+      monA.innerHTML = '';
+      monB.innerHTML = '';
+      state.rooms.forEach((r, idx) => {
+        const card = document.createElement('div');
+        card.className = 'cam-card';
+        if (r.flash > 0) card.classList.add('purple-flash');
+        if (r.shielded) card.classList.add('shielded');
+        if (r.captured) card.classList.add('captured');
+        card.innerHTML = `
+          <div class="cam-top"><span>${r.name}</span><span>${r.captured ? 'ERR' : Math.round(r.stability) + '%'}</span></div>
+          <div class="cam-status">${r.shielded ? 'ЗАЩИЩЕНО' : r.captured ? 'ЗАХВАЧЕНА' : r.underAttack ? 'СБОЙ!' : 'СИГНАЛ ОК'}</div>
+        `;
+        (idx < 4 ? monA : monB).appendChild(card);
+      });
+    }
+
+    function renderTablet() {
+      const list = document.getElementById('tabletRooms');
+      list.innerHTML = '';
+      state.rooms.forEach((r, idx) => {
+        const b = document.createElement('button');
+        b.className = 't-room';
+        if (idx === state.selected) b.classList.add('selected');
+        if (r.shielded) b.classList.add('shielded');
+        if (r.captured) b.classList.add('captured');
+        b.textContent = r.name;
+        b.onclick = () => {
+          beep(540, 0.04);
+          state.selected = idx;
+          document.getElementById('tabletInfo').textContent = `ВЫБРАНО: ${r.name}.`;
+          renderTablet();
+        };
+        list.appendChild(b);
+      });
+      document.getElementById('chargeText').textContent = `${state.charges}/2`;
+      document.getElementById('actProtect').disabled = state.charges <= 0 || state.rooms[state.selected].shielded || state.rooms[state.selected].captured;
+      document.getElementById('btnDownload').disabled = state.downloading || state.charges >= 2;
+    }
+
+    function updateHud() {
+      const mins = Math.min(240, Math.floor(state.seconds));
+      const hh = 20 + Math.floor(mins / 60);
+      const mm = mins % 60;
+      document.getElementById('clockText').textContent = hh >= 24 ? '00:00' : `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+
+      const net = getNetSpeed();
+      document.getElementById('netText').textContent = `${net}%`;
+      document.getElementById('selfNetText').textContent = `${net}%`;
+      document.getElementById('selfStabText').textContent = `${Math.max(0, Math.round(state.selfStability))}%`;
+
+      const capCount = state.rooms.filter(r => r.captured).length + (state.selfCaptured ? 1 : 0);
+      document.getElementById('capText').textContent = `${capCount}/9`;
+
+      document.getElementById('dlPct').textContent = `${Math.round(state.dlProgress)}%`;
+      document.getElementById('dlFill').style.width = `${state.dlProgress}%`;
+
+      document.getElementById('selfLoadPct').textContent = `${Math.round(state.selfProgress)}%`;
+      document.getElementById('selfLoadFill').style.width = `${state.selfProgress}%`;
+
+      // Код в своей комнате
+      document.getElementById('codeConsole').textContent =
+`> SSSA_CORE_LOG // RM-09
+> STATUS: ${state.selfStability > 45 ? 'STABLE' : 'WARNING'}
+> LINK_SPEED: ${net} KB/s
+> INTEGRITY: ${Math.round(state.selfStability)}%
+> CHECK_AUTH: ${state.selfRebooting ? 'REBOOTING...' : 'IDLE'}
+> 01010011 01010011 01010011 01000001`;
+    }
+
+    // --- КНОПКИ ПЛАНШЕТА ---
+    document.getElementById('btnTabletToggle').onclick = () => {
+      beep(420, 0.05);
+      state.tabletOpen = !state.tabletOpen;
+      document.getElementById('tabletOverlay').classList.toggle('open', state.tabletOpen);
+      renderTablet();
+    };
+
+    document.getElementById('actCheck').onclick = () => {
+      const r = state.rooms[state.selected];
+      beep(720, 0.06);
+      const err = Math.round((Math.random() * 6 - 3));
+      const shown = Math.max(0, Math.min(100, Math.round(r.stability + err)));
+      document.getElementById('tabletInfo').textContent =
+        r.captured ? `${r.name}: ЗАХВАЧЕНА ПЕРПЛОМ!` :
+        r.shielded ? `${r.name}: ПОД ЛИЧНЫМ КОДОМ.` :
+        `${r.name}: СТАБИЛЬНОСТЬ ~${shown}% ${r.underAttack ? '[АТАКА]' : ''}`;
+    };
+
+    document.getElementById('actRefresh').onclick = () => {
+      const r = state.rooms[state.selected];
+      if (r.captured) return;
+      beep(860, 0.07);
+      r.underAttack = false;
+      r.stability = Math.min(100, r.stability + 28);
+      document.getElementById('tabletInfo').textContent = `${r.name}: АТАКА ВРЕМЕННО ОТРЕЗАНА.`;
+      renderCameras();
+    };
+
+    document.getElementById('actProtect').onclick = () => {
+      const r = state.rooms[state.selected];
+      if (state.charges <= 0 || r.shielded || r.captured) return;
+      beep(1020, 0.12);
+      state.charges--;
+      r.shielded = true;
+      r.underAttack = false;
+      r.stability = 100;
+      document.getElementById('tabletInfo').textContent = `${r.name}: ЗАКРЫТА ЛИЧНЫМ КОДОМ!`;
+      renderTablet();
+      renderCameras();
+    };
+
+    document.getElementById('btnDownload').onclick = () => {
+      if (state.downloading || state.charges >= 2) return;
+      beep(600, 0.06);
+      state.downloading = true;
+      renderTablet();
+    };
+
+    // --- ПЕРЕХОД В ОТЧЁТЫ СВОЕЙ КОМНАТЫ ---
+    document.getElementById('btnToSelfRoom').onclick = () => {
+      beep(360, 0.06);
+      document.getElementById('selfRoomScreen').classList.add('active');
+    };
+    document.getElementById('btnBackOffice').onclick = () => {
+      beep(460, 0.06);
+      document.getElementById('selfRoomScreen').classList.remove('active');
+    };
+    document.getElementById('btnRebootSelf').onclick = () => {
+      if (state.selfRebooting) return;
+      beep(660, 0.08);
+      state.selfRebooting = true;
+    };
+
+    // --- ЗАПУСК ИГРЫ ---
+    function startGame() {
+      beep(780, 0.1);
+      resetState();
+      document.getElementById('menuScreen').classList.remove('active');
+      document.getElementById('gameOverScreen').classList.remove('active', 'explode');
+      document.getElementById('selfRoomScreen').classList.remove('active');
+      document.getElementById('tabletOverlay').classList.remove('open');
+
+      const intro = document.getElementById('dayIntro');
+      intro.classList.add('show');
+
+      setTimeout(() => {
+        intro.classList.remove('show');
+        const off = document.getElementById('officeScreen');
+        off.classList.add('active');
+        setTimeout(() => off.classList.add('visible'), 30);
+        state.running = true;
+        renderCameras();
+        renderTablet();
+        updateHud();
+        clearInterval(gameLoop);
+        gameLoop = setInterval(tick, 100);
+      }, 1700);
+    }
+
+    function endGame(win, reason) {
+      state.running = false;
+      clearInterval(gameLoop);
+      const go = document.getElementById('gameOverScreen');
+      document.getElementById('endTitle').textContent = win ? '00:00 — СМЕНА ПРОЙДЕНА' : 'БЛОК ПК ВЗОРВАЛСЯ!';
+      document.getElementById('endDesc').textContent = reason;
+      if (!win) {
+        boomSound();
+        go.classList.add('explode');
+      } else {
+        beep(980, 0.25);
+      }
+      go.classList.add('active');
+    }
+
+    function tick() {
+      if (!state.running) return;
+      const dt = 0.1;
+      state.seconds += dt;
+
+      // Победа в 00:00
+      if (state.seconds >= 240) {
+        return endGame(true, 'Ты удержал комплекс С.С.С.А. до полуночи.');
+      }
+
+      const net = getNetSpeed();
+
+      // Атаки Перпла (раз в 5-8 сек по приоритетным комнатам)
+      state.attackTimer -= dt;
+      if (state.attackTimer <= 0) {
+        state.attackTimer = 5 + Math.random() * 3;
+        const pool = state.rooms.filter(r => !r.shielded && !r.captured);
+        if (pool.length) {
+          const priority = pool.filter(r => purpleTargets.includes(r.id));
+          const target = (priority.length && Math.random() < 0.7 ? priority : pool)[Math.floor(Math.random() * (priority.length && Math.random() < 0.7 ? priority.length : pool.length))];
+          target.underAttack = true;
+          target.flash = 1.0; // 1 секунда фиолетовой вспышки на мониторе
+          beep(220, 0.12, 'sawtooth', 0.08);
+        }
+      }
+
+      // Урон комнатам и затухание вспышки
+      state.rooms.forEach(r => {
+        if (r.flash > 0) r.flash = Math.max(0, r.flash - dt);
+        if (r.underAttack && !r.shielded && !r.captured) {
+          r.stability -= dt * 3.4;
+          if (r.stability <= 0) {
+            r.stability = 0;
+            r.captured = true;
+            r.underAttack = false;
+          }
+        }
+      });
+
+      // Своя комната (9)
+      state.selfStability -= dt * 1.15;
+      if (state.selfStability <= 0) {
+        state.selfStability = 0;
+        state.selfCaptured = true;
+        return endGame(false, 'Твоя комната (9) захвачена Перплом.');
+      }
+
+      // Проигрыш, если потеряна большая часть (5+ из 9)
+      const capCount = state.rooms.filter(r => r.captured).length + (state.selfCaptured ? 1 : 0);
+      if (capCount >= 5) {
+        return endGame(false, 'Потеряно большинство комнат. Перпл перегрузил ПК.');
+      }
+
+      // Загрузка заряда «Обезопасить» зависит от скорости интернета
+      if (state.downloading) {
+        state.dlProgress += dt * (net * 0.11);
+        if (state.dlProgress >= 100) {
+          state.dlProgress = 0;
+          state.downloading = false;
+          state.charges = Math.min(2, state.charges + 1);
+          beep(920, 0.1);
+          renderTablet();
+        }
+      }
+
+      // Перезагрузка кода своей комнаты зависит от скорости интернета
+      if (state.selfRebooting) {
+        state.selfProgress += dt * (net * 0.18);
+        if (state.selfProgress >= 100) {
+          state.selfProgress = 0;
+          state.selfRebooting = false;
+          state.selfStability = 100;
+          beep(880, 0.12);
+        }
+      }
+
+      renderCameras();
+      updateHud();
+    }
+
+    document.getElementById('btnPlay').onclick = startGame;
+    document.getElementById('btnRestart').onclick = startGame;
+  </script>
+</body>
+</html>
